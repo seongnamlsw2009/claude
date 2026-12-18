@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카타나 : 네온 폐허</title>
+<meta name="claude:search" content="A side-scrolling pixel-art action game in Korean. A lone swordsman fights hostile robots with a katana through a burning future city, a forest wrapped in machinery and a rusted desert, earning experience, levelling up and spending stat points on strength, agility, vitality, intelligence and luck to unlock skills. Playable with a keyboard or on-screen touch buttons.">
+<style>
+  /* The renderer draws the low-res frame at the largest whole-number scale that fits the canvas, letterboxed,
+     at device-pixel resolution. The canvas only has to fill the window; no fonts, no external files. */
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas {
+    display: block; width: 100vw; height: 100vh; outline: none;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+  #err { position: fixed; left: 8px; bottom: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="게임 화면"></canvas>
+<pre id="err"></pre>
+<script>
+  // WebGL2 missing or a startup error: say so on the page instead of a black screen.
+  addEventListener('error', (e) => { document.getElementById('err').textContent = String(e.message || e); });
+  addEventListener('unhandledrejection', (e) => { document.getElementById('err').textContent = String(e.reason && e.reason.stack || e.reason); });
+</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
