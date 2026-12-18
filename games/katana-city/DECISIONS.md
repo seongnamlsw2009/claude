@@ -4,15 +4,16 @@
 - **Budget:** 90 min (small game).
 - **Frame:** 480×270, the hero 20 px tall (7 % of the short side, the face floor); whole-number scale to the window; a camera that follows the hero over a 1920 px stage.
 - **Opening view:** the hero at the left end (start 0.06, 1) on the street, the first burning tower and its fire, the first ledge.
-- **Input:** words only (the user's brief): a future city on fire, a forest wrapped in machinery, a desert. The subject: a lone swordsman cuts through hostile robots across three ruined places.
-- **Planes:** sky (backdrop) · far (skyline / canopy / dunes, haze-heavy, values 16–90 incl. lit windows) · mid (towers, trunks and gears, hulks and pylons, the fires and beacons) · play (ground, ledges, cars / pipes / rocks). No fore plane: it would hide robots and bolts in play (a deliberate miss of law 5's near plane).
-- **Shapes:** see briefs/*.json (tools/briefs.mjs): skyline outline, 5 towers, 5 fires, 26 windows, ground slab, 7 ledges, 2 cars, neon sign; 8 trunks, 4 gears, 6 green nodes; dune outline, 4 hulks, 4 pylons, 4 beacons.
-- **Forms:** towers / hulks relief; trunks / pylons round cylinder; gears round sphere; ground relief strata; ledges relief panels.
-- **Materials:** panels on towers and ledges; streaks on trunks and sand; clumps on the canopy; courses on the street.
-- **Light:** city key from 60° at 35°, orange; forest key from 110° pale green; desert key from 140° warm white. Fire lamps flicker (model 'fire'); a cyan neon lamp; green node lamps; red beacon lamps. Bolts carry spark lights.
-- **Motion:** hero (figure kit biped, scarf cloth); robots walk / hover / aim; flames in held steps, rising smoke, embers (city); fireflies and falling metal leaves (forest); blowing sand and heat shimmer (desert).
-- **Palette:** plan ramps + hero (skin, coat, legs, red scarf, hair), steel, robot metal / rust, eye and fx colours; the red scarf is the hero's accent.
-- **Sound:** tiny Web Audio synth effects (sfx.js): slash, hit, crit, kill, hurt, level up, skill, boss, slam, clear.
+- **Input:** the user's brief plus two reference images (round 2): a burning cyberpunk city (crimson smoke sky, central spire with a ring highway, dark towers with violet-white neon strips and violet holo billboards with a triangle emblem, elevated highways, fire at the base, flying ships, dark rubble in front) and a black-coated samurai with a violet-white katana slash against black robots with red eyes, ring-rotor drones and a big mech with a red round eye. The forest and desert stages were removed at the user's request: three districts of the one burning city (outer ruins, ring highway, central spire).
+- **Planes:** sky (crimson backdrop) · back (smoke clouds, distant skyline) · far (spire outline with violet strips, far skyline with windows, neon strips and violet billboards) · mid (6–8 dark towers with billboards, neon strips and fires; the elevated highway on pillars) · play (ground, ledges, cars, holo sign, broken guard rail) · fore (dark rubble silhouettes at the bottom edge only).
+- **Shapes:** see briefs/*.json (tools/briefs.mjs `district()`): per district 115–123 shapes. Per frame on top (main.js `atmosphere`): horizon fire glow, the spire's ring with traffic, 3 ships, per-tower smoke plumes and flame tongues, highway car lights, triangle emblems with glitch, embers.
+- **Forms:** towers ridged relief; ground relief strata; ledges relief panels; billboards flat emissive.
+- **Materials:** panels on towers and ledges; courses on the street.
+- **Light:** key from behind (azimuth 250°, elevation 30°), orange #ff8a4a; fire lamps flicker (model 'fire') at each tower base; violet neon lamps (steady) on towers and the holo sign. Bolts and the katana carry violet spark lights.
+- **Motion:** hero (figure kit biped, scarf cloth, violet-white blade trail); black robots walk / hover on ring rotors / aim, red eyes; flames in held steps, rising smoke, embers, ships and highway traffic, billboard glitch.
+- **Palette:** plan ramps + hero (skin, steel-blue coat, legs, red scarf, hair), violet-white steel, black robot metal, red eyes, violet/orange fx; violet is the city's neon accent, red the robots'.
+- **Sound:** tiny Web Audio synth effects (sfx.js): slash, hit, crit, kill, hurt, level up, skill, terminal blip, boss, slam, clear.
+- **UI:** Korean DOM overlay. The stats screen is a CRT terminal (KTN-OS) on a bezel: scanlines, violet glow, a stat menu with 10-segment gauges, a detail pane (skill module and next-point preview), a command bar and a log line. Keyboard ↑↓/Enter/1–5, touch tap-select + button. Touch buttons sized clamp(84px, 21vmin, 128px).
 - **Anchor:** none
 - **Regions to check:** the ground of the first screen (street strata).
-- **Out of scope:** hand-drawn sprites, a fore plane, music, more than 3 robot kinds + 1 boss body per stage.
+- **Out of scope:** hand-drawn sprites, music, more than 3 robot kinds + 1 boss body per stage.

@@ -1,8 +1,8 @@
 // @ts-check
 // 카타나 : 네온 폐허 — a side-scrolling katana action game on pixelcore.
 //
-// Three stages (plans/*.json, written from briefs/*.json by tools/briefs.mjs): a burning future city, a forest of
-// machinery, a rusted desert. Each plan is the picture AND the collision (its play-plane slabs). The hero is the
+// Three stages (plans/*.json, written from briefs/*.json by tools/briefs.mjs): three districts of one burning future
+// city (the outskirts, the elevated loop, the central spire), read from the user's two reference pictures. Each plan is the picture AND the collision (its play-plane slabs). The hero is the
 // figure kit's biped with a katana drawn from its near hand; robots, bolts, slashes and sparks are drawn each frame
 // with the batch (lit by the scene's light) and fx (after light). Progression lives in state.js, the Korean HUD,
 // menus and touch buttons in ui.js (DOM over the canvas).
@@ -10,8 +10,8 @@
 //   ?demo=1       autopilot: walks right, swings at whatever is near, fights the boss (recordings, checks)
 //   ?stage=1..3   start on that stage (skips the title)
 import cityPlan from './plans/city.json' with { type: 'json' };
-import forestPlan from './plans/forest.json' with { type: 'json' };
-import desertPlan from './plans/desert.json' with { type: 'json' };
+import loopPlan from './plans/loop.json' with { type: 'json' };
+import spirePlan from './plans/spire.json' with { type: 'json' };
 import {
   createApp, STEP, setFrame, withUrlEnv, bakeScene, blockoutScene, planGrid, planShapeBox, Z, FACE_MIN_H,
   rampFrom, buildPalette, registerPalette, hexToLinear, makeStyle, font, FONT_BOLD,
@@ -23,22 +23,21 @@ import * as G from './state.js';
 import { createUi } from './ui.js';
 import { sfx } from './sfx.js';
 
-const PLANS = [cityPlan, forestPlan, desertPlan];
+const PLANS = [cityPlan, loopPlan, spirePlan];
 const [W, H] = cityPlan.size, S = setFrame(W, H), px = S.px;
 
 // ---- palette ramps for what is drawn each frame (dark → light) ---------------------------------------------------
 const SKIN = rampFrom([0x2c1810, 0x6e4030, 0xb07858, 0xdcaa84, 0xf6dcc0], 6);
 const TOP = rampFrom([0x1e2a4a, 0x34508a, 0x5a7cc0, 0x9ab8ea], 6);        // a steel-blue coat: it stands off red, teal and sand
-const LEGS = rampFrom([0x0a0a10, 0x1a1a24, 0x30303e], 5);
+const LEGS = rampFrom([0x182238, 0x2c3c5e, 0x4a6290], 5);   // dark navy trousers: cool against the warm street
 const SCARF = rampFrom([0x4a0a14, 0xb01e2e, 0xff5a5a], 5);                 // the red scarf: the hero's accent
 const HAIR = rampFrom([0x08080c, 0x1c1c28, 0x343448], 5);
-const STEEL = [0x5a6470, 0x9aa6b4, 0xdce6f0, 0xf8fcff];                     // the blade
-const ROBOT = rampFrom([0x141418, 0x2c2e34, 0x4a4e56, 0x737882, 0xa4aab2], 6);
-const RUST = rampFrom([0x2a1a14, 0x5a3424, 0x8a5a3a, 0xb88a5a], 5);
-const EYE = [0xff3a2a, 0xff8a4a, 0x6aff9a, 0xffd04a, 0x40e8e0];
-const FX = [0xffffff, 0xbff4ff, 0x7cf0ff, 0xffe070, 0xff9a3a, 0xff4a3a];
-const STAGE_EYE = [0xff3a2a, 0x6aff9a, 0xffd04a];
-const STAGE_METAL = [ROBOT, ROBOT, RUST];
+const STEEL = [0x5a5878, 0xa4a0c8, 0xe4dcff, 0xfaf8ff];                     // the blade: a violet-white edge
+const ROBOT = rampFrom([0x0c0b10, 0x1c1a22, 0x302c38, 0x4c4656, 0x746c80], 6);   // black armour
+const EYE = [0xff2a2a, 0xff8a4a, 0xffd04a, 0x8a72ff];
+const FX = [0xffffff, 0xe4dcff, 0xa48aff, 0xffe070, 0xff9a3a, 0xff3a2a, 0x8ab8ff];
+const STAGE_EYE = [0xff2a2a, 0xff2a2a, 0xff2a2a];
+const STAGE_METAL = [ROBOT, ROBOT, ROBOT];
 
 // ---- the three stages, built on first use -------------------------------------------------------------------------
 const AH = px(26), HERO_H = AH >= 20 && AH < FACE_MIN_H + 2 ? FACE_MIN_H + 2 : AH;
@@ -60,7 +59,7 @@ function stage(i) {
   const ledge = plan.shapes.find((/** @type {any} */ s) => s.id === 'ledge1');
   const LEDGE = plan.palette.ramps[ledge.material.ramp];
   const GBODY = Math.min(GROUND.length - 2, Math.max(1, ground.material.body ?? GROUND.length >> 1));
-  registerPalette(plan === cityPlan ? 'city' : plan === forestPlan ? 'forest' : 'desert',
+  registerPalette(G.STAGES[i].id,
     buildPalette({ colors: B.colors, ramps: [SKIN, TOP, LEGS, SCARF, HAIR, STEEL, STAGE_METAL[i], EYE, FX] }));
   const ENV = withUrlEnv(B.stack.apply({ ...B.env, palette: G.STAGES[i].id, areas: [], bloom: { halo: 0 }, lights: { dither: 0.02 } }));
   const LIGHTS = B.lamps.map((l, k) => {
@@ -71,6 +70,7 @@ function stage(i) {
     }
     return { name: `lamp${k + 1}`, ...l, color: hexToLinear(l.color), kind: 'point', intensity: 1, ...(on[0] && on[1] ? { soft: true, intensity: 0.3 } : {}) };
   });
+  let RAIL_Y = 240;
   /** the ground and the ledges, from the grid's own tiles @type {import('./engine/world/bake.js').StageDef} */
   const groundStage = {
     name: 'ground', paint(ctx) {
@@ -85,6 +85,10 @@ function stage(i) {
       paintSurface(P, ledges, formRelief({ surface: s, round: px(3), bumps: [[0.02 / S.k, S.len(5)]], seed: seed + 3 }),
         { ramp: LEDGE, body: Math.max(1, (LEDGE.length >> 1)), pattern: patternOf('panels', { cell: [px(16), px(8)], seed: seed + 4 }), wear: 0.25, occ: 255, seed: seed + 4 }, { z: Z.SURFACE });
       paintSurface(P, crust, formPlane({ pitch: 60 }), { ramp: GROUND, body: GBODY + 1, occ: 255 }, { z: Z.SURFACE, ztest: false });
+      // a broken guard rail along the street, behind the actors (the reference's ruined balcony)
+      const top = RAIL_Y, gaps = (/** @type {number} */ x) => ((x / 96) | 0) % 5 === 3 && x % 96 > 30;
+      const rail = shapeFn(0, top - 15, s.w, 15, (x, y) => (gaps(x) ? 0 : (y === top - 15 || y === top - 14 || y === top - 8 || x % 24 < 2) ? 1 : 0));
+      paintSurface(P, rail, formPlane({ pitch: 0 }), { ramp: LEDGE, body: 1, occ: 0 }, { z: 0.5 });
     },
   };
   const MAP = createTilemap(GRID, { inset: END });
@@ -96,6 +100,7 @@ function stage(i) {
       for (let ty = GRID.h - 1; ty > 0; ty--) if (GRID.kinds[ty * GRID.w + tx] === 1 && GRID.kinds[(ty - 1) * GRID.w + tx] === 0) return [tx * 8 + 4, ty * 8];
     return [x, GRID.pxH - 8];
   };
+  RAIL_Y = standAt(Math.round(B.start[0]))[1];
   let baked = null;
   const st = { i, plan, B, ART, GRID, MAP, ENV, LIGHTS, HERO, standAt, palette: G.STAGES[i].id,
     get baked() { return baked ??= bakeScene({ grid: GRID, layers: B.stack.layers, stages: [groundStage, ...ART.stages], view: [W, H], size: B.size, seed: B.seed }); } };
@@ -164,7 +169,7 @@ function createSim(app, si) {
       for (const [k, l] of B.lamps.entries()) {
         const plane = B.stack.planes.find((p) => p.name === l.layer);
         const { name, color, intensity, soft } = T.LIGHTS[k];
-        sim.life.add(createLamp({ x: l.x, y: l.y, color, intensity, soft, radius: l.radius, model: si === 0 ? 'fire' : 'steady', important: k === 0, name, ...(plane ? { plane } : {}) }));
+        sim.life.add(createLamp({ x: l.x, y: l.y, color, intensity, soft, radius: l.radius, model: l.color === 0xff7a2a ? 'fire' : 'steady', important: k === 0, name, ...(plane ? { plane } : {}) }));
       }
       cam.setScene({ pxW: GRID.pxW, pxH: GRID.pxH });
       cam.snap(sim.ctl.body);
@@ -233,10 +238,11 @@ function createSim(app, si) {
       let inp = input;
       if (DEMO) {
         pilot.update(dt);
-        const near = sim.foes.find((f) => !f.dead && Math.abs(f.x - ctl.anim.x) < 34 && f.y > ctl.anim.y - 70);
+        const near = sim.foes.find((f) => !f.dead && Math.abs(f.x - ctl.anim.x) < 34 && f.y > ctl.anim.y - (f.boss ? 90 : 30));
         IDLE.set('attack', !!near && (sim.t * 60 | 0) % 4 < 2);
-        IDLE.set('right', !near || near.x > ctl.anim.x + 20); IDLE.set('left', !!near && near.x < ctl.anim.x - 3 && ctl.anim.facing > 0);
-        IDLE.set('jump', pilot.input.down('jump'));
+        const hx0 = ctl.anim.x, fc = ctl.anim.facing;
+        IDLE.set('right', !near || near.x > hx0 + 20 || (near.x > hx0 + 3 && fc < 0)); IDLE.set('left', !!near && (near.x < hx0 - 20 || (near.x < hx0 - 3 && fc > 0)));
+        IDLE.set('jump', !near && pilot.input.down('jump'));
         IDLE.update(); inp = IDLE;
       }
       if (!sim.dead) {
@@ -470,19 +476,27 @@ function drawMech(/** @type {any} */ b, /** @type {any} */ f, /** @type {number}
   b.rect(x - Math.round(4 * s) + face, hy, Math.round(8 * s), Math.round(6 * s), flash ? 0xffffff : M[3]);
   b.style(wind ? ST.hot : ST.eye);
   b.rect(x + face * Math.round(2 * s) - (face < 0 ? Math.round(2 * s) : 0), hy + Math.round(2 * s), Math.max(2, Math.round(2.5 * s)), Math.max(1, Math.round(1.2 * s)), wind ? 0xffd04a : eye);
+  if (s > 2) {   // the boss: the reference's mech with one red circular eye in its chest
+    b.style(flash ? ST.flash : ST.body); b.circle(x, ty + Math.round(4.5 * s), Math.round(2.2 * s), M[1]);
+    b.style(wind ? ST.hot : ST.eye); b.circle(x, ty + Math.round(4.5 * s), Math.round(1.3 * s), wind ? 0xffd04a : eye);
+  }
 }
 function drawDrone(/** @type {any} */ b, /** @type {any} */ f, /** @type {number[]} */ M, /** @type {number} */ eye, /** @type {number} */ t) {
-  const x = Math.round(f.x), y = Math.round(f.y), flash = f.flash > 0;
+  // the reference's drone: a black core with a red eye between two ring rotors on short arms, legs hanging
+  const x = Math.round(f.x), y = Math.round(f.y), flash = f.flash > 0, c = flash ? 0xffffff : M[3], wind = f.state === 'wind' || f.state === 'dive';
   b.style(flash ? ST.flash : ST.round);
-  b.ellipse(x, y - 5, 6, 4, 0, flash ? 0xffffff : M[3]);
+  b.ellipse(x, y - 5, 4, 3, 0, c);
   b.style(flash ? ST.flash : ST.body);
-  b.rect(x - 7, y - 10, 14, 1, M[1]);
-  const r = (t * 30 | 0) & 1;
-  b.rect(x - 7 + r * 2, y - 11, 4, 1, M[4]); b.rect(x + 3 - r * 2, y - 11, 4, 1, M[4]);
-  b.rect(x - 1, y - 9, 2, 2, M[2]);
-  b.rect(x - 5, y - 2, 2, 2, M[1]); b.rect(x + 3, y - 2, 2, 2, M[1]);
-  b.style(f.state === 'wind' ? ST.hot : ST.eye);
-  b.rect(x + f.face * 2 - 1, y - 6, 3, 2, f.state === 'wind' ? 0xffd04a : eye);
+  b.rect(x - 9, y - 7, 18, 1, M[2]);
+  for (const sx of [-1, 1]) {
+    const rx = x + sx * 10, ry = y - 8, spin = ((t * 20) | 0) & 1;
+    b.line(rx - 5, ry, rx - 3, ry - 1, 1, M[4]); b.line(rx - 3, ry - 1, rx + 3, ry - 1, 1, M[4]); b.line(rx + 3, ry - 1, rx + 5, ry, 1, M[4]);
+    b.line(rx - 5, ry, rx - 3, ry + 1, 1, M[3]); b.line(rx - 3, ry + 1, rx + 3, ry + 1, 1, M[3]); b.line(rx + 3, ry + 1, rx + 5, ry, 1, M[3]);
+    b.rect(rx - 3 + spin * 4, ry, 2, 1, M[4]);
+    b.line(x + sx * 3, y - 2, x + sx * 5, y + 2, 1, M[2]);
+  }
+  b.style(wind ? ST.hot : ST.eye);
+  b.rect(x + f.face * 1 - 1, y - 6, 3, 2, wind ? 0xffd04a : eye);
 }
 function drawGunner(/** @type {any} */ b, /** @type {any} */ f, /** @type {number[]} */ M, /** @type {number} */ eye) {
   const x = Math.round(f.x), y = Math.round(f.y), face = f.face, flash = f.flash > 0, aim = f.cd < 0.5;
@@ -498,57 +512,101 @@ function drawGunner(/** @type {any} */ b, /** @type {any} */ f, /** @type {numbe
   b.rect(x + face * 1 - 1, y - 17, 2, 2, aim ? 0xffd04a : eye);
 }
 
-// ---- the air of each stage: flames on the burning towers, smoke and embers; fireflies; blowing sand ----------
+// ---- the air of the burning city (all three districts): fire along every tower's foot, smoke, the spire's ring with
+// traffic on it, ships crossing, glitching billboard emblems, cars on the highway, embers. Everything behind the play
+// plane is placed in its own layer px (liveFromLayer) and given that plane's depth, so it scrolls with its layer.
 const LP = { x: 0, y: 0 };
 /** a whole-px hash noise in 0..1 @param {number} n */
 const h01 = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+/** the plan's things the air needs, in layer px @param {any} T */
+function airOf(T) {
+  const B = T.B, plane = (/** @type {string} */ n) => B.stack.planes.find((/** @type {any} */ p) => p.name === B.layerOf[n]);
+  const box = (/** @type {any} */ s) => { const b = planShapeBox(s.shape), [w, h] = B.layerBox[B.layerOf[s.plane]]; return [b[0] * w, b[1] * h, b[2] * w, b[3] * h]; };
+  const shapes = /** @type {any[]} */ (T.plan.shapes);
+  const spire = shapes.find((s) => s.id === 'spire'), hw = shapes.find((s) => s.id === 'highway');
+  return {
+    back: plane('back'), far: plane('far'), mid: plane('mid'), spirePl: plane(spire.plane),
+    backW: B.layerBox[B.layerOf.back][0], midW: B.layerBox[B.layerOf.mid][0],
+    spire: box(spire), highway: box(hw),
+    towers: shapes.filter((s) => s.group === 'tower').map(box),
+    boards: shapes.filter((s) => s.group === 'billboard').map((s) => ({ b: box(s), pl: plane(s.plane), k: h01(box(s)[0]) })),
+  };
+}
 function atmosphere(/** @type {any} */ r, /** @type {any} */ T, /** @type {any} */ s, /** @type {number} */ si) {
-  const fx = r.fx, cam = r.camera, t = s.t, held = Math.floor(t * 10);        // flame shapes change in held steps of 6 ticks
-  if (si === 0) {
-    for (const [k, l] of T.B.lamps.entries()) {
-      if (l.color !== 0xff8a2a) continue;
-      const pl = T.B.stack.planes.find((/** @type {any} */ p) => p.name === l.layer); if (!pl) continue;
-      liveFromLayer(LP, l.x, l.y, pl.parallax ?? 1, cam);
-      // smoke: dark lobes that rise and widen from the fire, behind the actors
-      fx.style({ blend: 'alpha', lit: false, z: 0.5 });
-      for (let n = 0; n < 6; n++) {
-        const a = ((t * 0.18 + n / 6 + k * 0.13) % 1), rise = a * 90;
-        fx.ellipse(Math.round(LP.x + Math.sin(a * 5 + k) * 6 + a * 22), Math.round(LP.y - 6 - rise), Math.round(6 + a * 18), Math.round(5 + a * 12), 0x1a1014, 0.35 * (1 - a));
-      }
-      // flames: tongues whose heights change in held steps
-      fx.style({ blend: 'add', lit: false, z: 0.5, gain: 1.4 });
-      for (let n = 0; n < 5; n++) {
-        const hgt = 7 + Math.round(h01(held * 7 + n * 13 + k * 31) * 9), x0 = Math.round(LP.x - 9 + n * 4);
-        fx.tri(x0 - 3, LP.y + 4, x0 + 3, LP.y + 4, x0 + Math.round(h01(held + n) * 2 - 1), LP.y + 4 - hgt, n & 1 ? 0xff9a3a : 0xffe070, 0.85);
-      }
+  const fx = r.fx, cam = r.camera, t = s.t, held = Math.floor(t * 10), A = T.air ??= airOf(T);
+  const seen = (/** @type {number} */ x, /** @type {number} */ m) => x > cam.x - m && x < cam.x + W + m;
+  // the spire's ring: a dark band with a lit rim, traffic running round it
+  // the fire glow along the horizon, behind every skyline: the light the dark towers stand against
+  const bp = A.back;
+  fx.style({ blend: 'add', lit: false, z: bp.z + 0.01 });
+  for (let k = 0; k < 6; k++) fx.rect(Math.round(cam.x) - 2, Math.round(cam.y) + H - 40 - k * 18, W + 4, 18, k < 2 ? 0xff6a2a : 0xc8381c, 0.2 - k * 0.03);
+  const [sx, sy, sw, sh] = A.spire, sp = A.spirePl;
+  liveFromLayer(LP, sx + sw / 2, sy + sh * 0.34, sp.parallax ?? 1, cam);
+  const RR = sw * 1.6;
+  fx.style({ blend: 'alpha', lit: false, z: sp.z });
+  fx.ring(LP.x, LP.y, RR, 3, 0x1a0e14, 0.95, 0.2);
+  fx.style({ blend: 'add', lit: false, z: sp.z });
+  fx.ring(LP.x, LP.y - 1, RR, 1, 0xff8a4a, 0.6, 0.2);
+  for (let k = 0; k < 10; k++) { const a = t * (k & 1 ? 0.25 : -0.2) + k * 0.63; fx.rect(Math.round(LP.x + Math.cos(a) * RR), Math.round(LP.y + Math.sin(a) * RR * 0.2), 2, 1, k & 1 ? 0xffffff : 0xff4a3a, 0.9); }
+  // ships crossing the back plane, their lights blue-white
+  for (let k = 0; k < 3; k++) {
+    const lx = ((h01(k * 9 + si) * A.backW + t * (6 + k * 4) * (k & 1 ? -1 : 1)) % A.backW + A.backW) % A.backW, ly = 26 + k * 22 + h01(k) * 10;
+    liveFromLayer(LP, lx, ly, bp.parallax ?? 1, cam);
+    if (!seen(LP.x, 40)) continue;
+    const d = k & 1 ? -1 : 1, x = Math.round(LP.x), y = Math.round(LP.y), L = 14 - k * 3;
+    fx.style({ blend: 'alpha', lit: false, z: bp.z });
+    fx.poly([x - L, y, x - L + 3, y - 3, x + L - 4, y - 3, x + L, y, x + L - 3, y + 2, x - L + 3, y + 2], 0x120a10, 0.95, 6);
+    fx.style({ blend: 'add', lit: false, z: bp.z });
+    fx.rect(x + d * (L - 2), y - 1, 2, 1, 0xbfd8ff, 1); fx.rect(x - d * (L - 1), y, 2, 1, 0x8ab8ff, 0.9);
+    if (((t * 2 + k) | 0) & 1) fx.rect(x, y + 2, 1, 1, 0xff3a2a, 1);
+  }
+  // smoke rising from every tower's foot, and the fire there in tongues that change in held steps
+  const mp = A.mid;
+  for (const [k, [tx, ty, tw, th]] of A.towers.entries()) {
+    liveFromLayer(LP, tx, ty + th, mp.parallax ?? 1, cam);
+    if (!seen(LP.x, tw + 60)) continue;
+    const bx = LP.x, by = LP.y - 22;
+    fx.style({ blend: 'alpha', lit: false, z: mp.z });
+    for (let n = 0; n < 5; n++) {
+      const a = (t * 0.12 + n / 5 + k * 0.17) % 1;
+      fx.ellipse(Math.round(bx + tw * (0.2 + 0.6 * h01(n + k * 5)) + a * 26), Math.round(by - a * 150), Math.round(8 + a * 26), Math.round(6 + a * 16), 0x1c0e12, 0.42 * (1 - a));
     }
-    // embers: on the play plane, drifting up through the view
-    fx.style({ blend: 'add', lit: false, z: 0, gain: 1.2 });
-    for (let n = 0; n < 34; n++) {
-      const sp = 14 + h01(n) * 22, x = cam.x + ((h01(n * 3.1) * W + t * (8 + h01(n * 5) * 10)) % W), y = cam.y + H - ((h01(n * 7.7) * H + t * sp) % H);
-      fx.rect(Math.round(x + Math.sin(t * 2 + n) * 3), Math.round(y), n % 3 ? 1 : 2, 1, n & 1 ? 0xffd04a : 0xff7a30, 0.9);
+    fx.style({ blend: 'add', lit: false, z: mp.z, gain: 1.4 });
+    fx.glow(Math.round(bx + tw / 2), by, tw * 0.8, 0xff5a1a, 0.35);
+    for (let x = -10; x < tw + 10; x += 4) {
+      const n = h01(x * 0.71 + k * 17), base = by + 6 - Math.round(n * 8);
+      const hgt = 8 + Math.round(h01(held * 3 + x * 0.37 + k * 31) * 14 + n * 18), x0 = Math.round(bx + x), lean = Math.round(h01(held + x) * 6 - 3);
+      fx.tri(x0 - 4, base, x0 + 4, base, x0 + lean, base - hgt, 0xc8301a, 0.85);
+      fx.tri(x0 - 3, base, x0 + 3, base, x0 + lean, base - Math.round(hgt * 0.72), 0xff8a2a, 0.85);
+      if (n > 0.4) fx.tri(x0 - 2, base, x0 + 2, base, x0 + (lean >> 1), base - Math.round(hgt * 0.4), 0xffe070, 0.9);
     }
-  } else if (si === 1) {
-    fx.style({ blend: 'add', lit: false, z: 0, gain: 1.2 });
-    for (let n = 0; n < 22; n++) {
-      const x = cam.x + ((h01(n * 2.3) * W + Math.sin(t * 0.7 + n) * 30 + t * 6) % W), y = cam.y + 60 + h01(n * 4.1) * 160 + Math.sin(t * 1.3 + n * 2) * 10;
-      const on = h01(Math.floor(t * 2) + n) > 0.25;
-      if (on) fx.rect(Math.round(x), Math.round(y), 2, 1, 0x6aff9a, 0.9);
-    }
-    // falling bolts and leaves of metal
-    fx.style({ blend: 'alpha', lit: true, z: 0 });
-    for (let n = 0; n < 14; n++) {
-      const x = cam.x + ((h01(n * 9.1) * W + Math.sin(t + n) * 12) % W), y = cam.y + ((h01(n * 1.7) * H + t * (16 + h01(n) * 10)) % H);
-      fx.rect(Math.round(x), Math.round(y), 2, 1, n & 1 ? 0x8a9a6a : 0x6a7a58, 0.9);
-    }
-  } else {
-    // sand blown along the ground and heat over it
-    fx.style({ blend: 'alpha', lit: true, z: 0 });
-    for (let n = 0; n < 40; n++) {
-      const x = cam.x + W - ((h01(n * 3.3) * W + t * (80 + h01(n) * 90)) % W), y = cam.y + 150 + h01(n * 6.1) * 110;
-      fx.rect(Math.round(x), Math.round(y), 3 + (n % 4), 1, 0xf0d0a0, 0.55);
-    }
-    fx.shimmer?.(Math.round(cam.x), Math.round(cam.y + 170), W, 60, 1, t);
+  }
+  // cars on the elevated highway
+  const [, hy] = A.highway;
+  fx.style({ blend: 'add', lit: false, z: mp.z - 0.01 });
+  for (let k = 0; k < 16; k++) {
+    const dir = k & 1 ? 1 : -1, lx = ((h01(k * 3.3) * A.midW + dir * t * (30 + h01(k) * 30)) % A.midW + A.midW) % A.midW;
+    liveFromLayer(LP, lx, hy - 1, mp.parallax ?? 1, cam);
+    if (!seen(LP.x, 4)) continue;
+    fx.rect(Math.round(LP.x), Math.round(LP.y), 2, 1, dir > 0 ? 0xfff4e0 : 0xff3a2a, 0.95);
+  }
+  // billboards: the triangle emblem of the reference, glitching now and then
+  fx.style({ blend: 'add', lit: false, z: 0 });
+  for (const { b: [bx0, by0, bw, bh], pl, k } of A.boards) {
+    const glitch = h01(held * 0.7 + k * 13) > 0.9;
+    if (glitch && h01(held + k) > 0.5) continue;
+    liveFromLayer(LP, bx0 + bw / 2 + (glitch ? 2 : 0), by0 + bh / 2, pl.parallax ?? 1, cam);
+    if (!seen(LP.x, bw)) continue;
+    fx.style({ blend: 'add', lit: false, z: pl.z - 0.005 });
+    const cx = Math.round(LP.x), cy = Math.round(LP.y), e = Math.max(3, Math.round(Math.min(bw, bh) * 0.32));
+    fx.line(cx - e, cy + e * 0.6, cx + e, cy + e * 0.6, 1, 0xf0ecff, 0.9); fx.line(cx - e, cy + e * 0.6, cx, cy - e, 1, 0xf0ecff, 0.9); fx.line(cx + e, cy + e * 0.6, cx, cy - e, 1, 0xf0ecff, 0.9);
+    fx.line(cx - e * 0.5, cy - e * 0.2, cx + e * 0.5, cy - e * 0.2, 1, 0xc8b8ff, 0.8); fx.line(cx - e * 0.5, cy - e * 0.2, cx, cy + e * 0.6, 1, 0xc8b8ff, 0.8); fx.line(cx + e * 0.5, cy - e * 0.2, cx, cy + e * 0.6, 1, 0xc8b8ff, 0.8);
+  }
+  // embers drifting up through the view (the play plane)
+  fx.style({ blend: 'add', lit: false, z: 0, gain: 1.2 });
+  for (let n = 0; n < 40; n++) {
+    const sp = 14 + h01(n) * 22, x = cam.x + ((h01(n * 3.1) * W + t * (8 + h01(n * 5) * 10)) % W), y = cam.y + H - ((h01(n * 7.7) * H + t * sp) % H);
+    fx.rect(Math.round(x + Math.sin(t * 2 + n) * 3), Math.round(y), n % 3 ? 1 : 2, 1, n & 1 ? 0xffd04a : 0xff7a30, 0.9);
   }
 }
 
@@ -588,6 +646,8 @@ const makeLevel = (si) => (/** @type {any} */ a) => {
     render(/** @type {any} */ r) {
       const b = r.batch, M = STAGE_METAL[si], eye = STAGE_EYE[si], p = s.p;
       s.life.draw(b, 0, r.camera);
+      // the katana's faint violet glow: a cool fill from the front, so the backlit hero reads off the dark street
+      { const A = s.ctl.anim; r.addLight({ x: A.x + A.facing * 8, y: A.y - 12, color: [0.62, 0.55, 1], intensity: 0.55, radius: 34, kind: 'spark', gi: 0 }); }
       for (const f of s.foes) {
         if (f.dead && ((f.dead * 30) | 0) & 1) continue;
         if (f.kind === 'walker') drawMech(b, f, 1, M, eye);
@@ -656,7 +716,7 @@ const makeLevel = (si) => (/** @type {any} */ a) => {
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
 const first = G.STAGES[SAVE.stage].id;
 app = await createApp({ canvas, width: W, height: H, seed: 11, initial: first,
-  scenes: { city: makeLevel(0), forest: makeLevel(1), desert: makeLevel(2) },
+  scenes: { city: makeLevel(0), loop: makeLevel(1), spire: makeLevel(2) },
   input: { preset: 'platformer', extraActions: ['skill1', 'skill2', 'menu'], extraKeys: { KeyQ: ['skill1'], KeyU: ['skill1'], KeyR: ['skill2'], KeyO: ['skill2'], KeyM: ['menu'], Tab: ['menu'] } },
   rendererOptions: { depth: stage(SAVE.stage).B.stack.depth }, audio: { manifest: {}, storageKey: 'katana.audio' } });
 
@@ -669,7 +729,7 @@ if (DOM && !DEMO) {
     onNew: () => { G.wipe(); SAVE = G.fresh(); G.save(SAVE); goStage(0); sim?.reset(); },
     onContinue: () => goStage(SAVE.stage),
     onStage: (i) => goStage(i),
-    onSpend: (id) => { const sk = G.spend(SAVE, id); G.save(SAVE); sim?.restat(); if (sk) { sfx.skill(); ui.toast(`새 스킬 획득: ${sk.name}${sk.key ? ` [${sk.key}]` : ''}`, 'skill'); } },
+    onSpend: (id) => { const sk = G.spend(SAVE, id); G.save(SAVE); sim?.restat(); if (sk) { sfx.skill(); ui.toast(`새 스킬 획득: ${sk.name}${sk.key ? ` [${sk.key}]` : ''}`, 'skill'); } else sfx.blip(); return sk; },
     onResume: () => ui.show(ui.back === 'stats' ? '' : ui.back || ''),
     onRetry: () => { ui.show(''); sim?.reset(); },
     onNext: () => goStage(SAVE.stage),
@@ -679,7 +739,6 @@ if (DOM && !DEMO) {
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyI' || e.code === 'Tab') e.preventDefault();
     if (e.code === 'KeyI' && (ui.panel === '' || ui.panel === 'stats') && sim && !sim.dead && !sim.done) { if (ui.panel === 'stats') ui.show(ui.back || ''); else ui.show('stats', SAVE); }
-    if (ui.panel === 'stats' && /^Digit[1-5]$/.test(e.code)) { const id = G.STATS[Number(e.code[5]) - 1]; const sk = G.spend(SAVE, id); G.save(SAVE); sim?.restat(); ui.stats(SAVE); if (sk) sfx.skill(); if (sk) ui.toast(`새 스킬 획득: ${sk.name}${sk.key ? ` [${sk.key}]` : ''}`, 'skill'); }
   });
   if (!(URL_STAGE >= 1)) ui.show('title', SAVE);
 }

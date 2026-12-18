@@ -35,6 +35,7 @@ export const sfx = {
   kill() { noise(0.35, 900, 120, 0.4); tone('sawtooth', 0.3, 200, 40, 0.08); },
   hurt() { tone('sawtooth', 0.2, 220, 70, 0.12); },
   levelUp() { [523, 659, 784, 1047].forEach((f, i) => tone('square', 0.14, f, f, 0.07, i * 0.09)); },
+  blip() { tone('square', 0.05, 1320, 1320, 0.05); tone('square', 0.06, 1760, 1760, 0.05, 0.05); },
   skill() { [659, 988, 1319].forEach((f, i) => tone('triangle', 0.2, f, f, 0.1, i * 0.1)); },
   spin() { noise(0.3, 6000, 600, 0.3); },
   dash() { noise(0.18, 1500, 5000, 0.25); },

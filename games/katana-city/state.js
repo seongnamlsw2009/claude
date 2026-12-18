@@ -26,9 +26,9 @@ export const SKILLS = {
 };
 
 export const STAGES = [
-  { id: 'city', name: '불타는 미래도시', boss: '화염 집행기 VULCAN' },
-  { id: 'forest', name: '기계장치의 숲', boss: '고대 수목기 YGGDRA' },
-  { id: 'desert', name: '녹슨 사막', boss: '모래폭풍 전차 SIROCCO' },
+  { id: 'city', name: '불타는 미래도시 · 외곽 폐허', boss: '화염 집행기 VULCAN' },
+  { id: 'loop', name: '불타는 미래도시 · 고가 순환로', boss: '감시 요새 ARGUS' },
+  { id: 'spire', name: '불타는 미래도시 · 중앙 첨탑', boss: '첨탑 수호기 OBELISK' },
 ];
 
 const KEY = 'katana-city.save.v1';
